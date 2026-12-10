@@ -19,8 +19,20 @@ interface DuplicateKeyError extends Error {
   keyValue?: Record<string, unknown>;
 }
 
+interface PayloadTooLargeError extends Error {
+  type: 'entity.too.large';
+  limit?: number;
+}
+
 const isDuplicateKeyError = (error: unknown): error is DuplicateKeyError =>
   error instanceof Error && 'code' in error && error.code === 11000;
+
+const isPayloadTooLargeError = (
+  error: unknown,
+): error is PayloadTooLargeError =>
+  error instanceof Error &&
+  'type' in error &&
+  error.type === 'entity.too.large';
 
 const getErrorDetails = (
   error: unknown,
@@ -68,6 +80,11 @@ export const errorHandler = (
     statusCode = 401;
     code = 'UNAUTHORIZED';
     message = 'The provided authentication token is invalid or expired';
+  } else if (isPayloadTooLargeError(error)) {
+    statusCode = 413;
+    code = 'PAYLOAD_TOO_LARGE';
+    message = 'The request body exceeds the 1 MB limit';
+    details = { limit: error.limit ?? 1024 * 1024 };
   } else if (error instanceof Error) {
     message =
       process.env.NODE_ENV === 'production'

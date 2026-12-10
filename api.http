@@ -1,0 +1,117 @@
+### Replace sample IDs, tokens, and timestamps with current values before sending.
+@baseUrl = http://localhost:4000/api
+@userToken = paste-user-access-token-here
+@adminToken = paste-admin-access-token-here
+@resourceId = paste-resource-id-here
+@bookingId = paste-booking-id-here
+@waitlistEntryId = paste-waitlist-entry-id-here
+@futureStart = 2030-01-02T10:00:00.000Z
+@futureEnd = 2030-01-02T11:00:00.000Z
+@utcDate = 2030-01-02
+
+### Health
+GET {{baseUrl}}/health
+
+### Register a member
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Demo Member",
+  "email": "demo.member@example.com",
+  "password": "StrongPass123!"
+}
+
+### Login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo.member@example.com",
+  "password": "StrongPass123!"
+}
+
+### Current user
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{userToken}}
+
+### List resources
+GET {{baseUrl}}/resources
+Authorization: Bearer {{userToken}}
+
+### Get a resource
+GET {{baseUrl}}/resources/{{resourceId}}
+Authorization: Bearer {{userToken}}
+
+### Resource availability
+GET {{baseUrl}}/resources/{{resourceId}}/availability?date={{utcDate}}
+Authorization: Bearer {{userToken}}
+
+### Create a resource (admin)
+POST {{baseUrl}}/resources
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "name": "Demo Project Room",
+  "type": "ROOM",
+  "capacity": 6,
+  "openHour": 8,
+  "closeHour": 20,
+  "maxDurationMins": 120
+}
+
+### Update a resource (admin)
+PATCH {{baseUrl}}/resources/{{resourceId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "capacity": 8
+}
+
+### Deactivate a resource (admin)
+DELETE {{baseUrl}}/resources/{{resourceId}}
+Authorization: Bearer {{adminToken}}
+
+### Create a booking
+POST {{baseUrl}}/bookings
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "resourceId": "{{resourceId}}",
+  "start": "{{futureStart}}",
+  "end": "{{futureEnd}}"
+}
+
+### My bookings
+GET {{baseUrl}}/bookings/me?status=CONFIRMED
+Authorization: Bearer {{userToken}}
+
+### All bookings (admin)
+GET {{baseUrl}}/bookings?resourceId={{resourceId}}&date={{utcDate}}
+Authorization: Bearer {{adminToken}}
+
+### Cancel a booking
+DELETE {{baseUrl}}/bookings/{{bookingId}}
+Authorization: Bearer {{userToken}}
+
+### Join waitlist (the interval must currently conflict)
+POST {{baseUrl}}/waitlist
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "resourceId": "{{resourceId}}",
+  "start": "{{futureStart}}",
+  "end": "{{futureEnd}}"
+}
+
+### My waitlist
+GET {{baseUrl}}/waitlist/me
+Authorization: Bearer {{userToken}}
+
+### Leave waitlist
+DELETE {{baseUrl}}/waitlist/{{waitlistEntryId}}
+Authorization: Bearer {{userToken}}
