@@ -211,6 +211,10 @@ npm run seed
 The seed command prints its fixed development credentials and refuses to run
 when `NODE_ENV=production`. Use it only with an isolated development database;
 never expose those credentials in a public demo or production environment.
+It also adds demo resources and repeatable booking/waitlist scenarios without
+deleting existing bookings. To attach the member-owned scenarios to an existing
+member account, set `SLOTSYNC_DEMO_MEMBER_EMAIL` in `server/.env` before
+seeding. The account must already exist; the seed does not change its password.
 
 ## Testing
 
