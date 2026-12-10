@@ -1,7 +1,5 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
-import mongoose from 'mongoose';
-import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import request from 'supertest';
 import { app } from '../src/app';
 import { env } from '../src/config/env';
@@ -10,25 +8,6 @@ import { requireAuth, requireRole } from '../src/middleware/auth';
 import { User } from '../src/models/User';
 
 describe('authentication routes', () => {
-  let replicaSet: MongoMemoryReplSet;
-
-  beforeAll(async () => {
-    replicaSet = await MongoMemoryReplSet.create({
-      replSet: { count: 1 },
-    });
-    await mongoose.connect(replicaSet.getUri());
-    await User.init();
-  });
-
-  afterAll(async () => {
-    await mongoose.disconnect();
-    await replicaSet.stop();
-  });
-
-  beforeEach(async () => {
-    await User.deleteMany({});
-  });
-
   it('registers members and never returns their password hash', async () => {
     const response = await request(app).post('/api/auth/register').send({
       name: 'Taylor Member',
@@ -69,6 +48,35 @@ describe('authentication routes', () => {
     expect(response.body.error.code).toBe('EMAIL_TAKEN');
   });
 
+  it('rejects weak passwords during registration', async () => {
+    const response = await request(app).post('/api/auth/register').send({
+      name: 'Taylor Member',
+      email: 'weak@example.com',
+      password: 'short',
+    });
+
+    expect(response.status).toBe(422);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('logs in successfully and returns a token and public user', async () => {
+    await request(app).post('/api/auth/register').send({
+      name: 'Taylor Member',
+      email: 'login@example.com',
+      password: 'Passphrase123',
+    });
+
+    const response = await request(app).post('/api/auth/login').send({
+      email: 'LOGIN@example.com',
+      password: 'Passphrase123',
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.token).toEqual(expect.any(String));
+    expect(response.body.data.user.email).toBe('login@example.com');
+    expect(response.body.data.user).not.toHaveProperty('passwordHash');
+  });
+
   it('uses the same credential error for unknown email and wrong password', async () => {
     await request(app).post('/api/auth/register').send({
       name: 'Taylor Member',
@@ -107,6 +115,15 @@ describe('authentication routes', () => {
 
     const unauthenticated = await request(app).get('/api/auth/me');
     expect(unauthenticated.status).toBe(401);
+
+    const deletedUserToken = jwt.sign({ role: 'member' }, env.JWT_SECRET, {
+      subject: '507f1f77bcf86cd799439011',
+      expiresIn: '1h',
+    });
+    const deletedUser = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${deletedUserToken}`);
+    expect(deletedUser.status).toBe(401);
 
     const roleApp = express();
     roleApp.get(

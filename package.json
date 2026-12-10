@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "concurrently -k -n server,client \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "test": "npm --prefix server test",
+    "test:coverage": "npm --prefix server run test:coverage",
     "lint": "npm --prefix server run lint && npm --prefix client run lint",
     "format": "prettier --write .",
     "seed": "npm --prefix server run seed"
