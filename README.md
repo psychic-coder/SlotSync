@@ -103,8 +103,15 @@ counter, not a user-visible version.
 
 The concurrency tests submit 50 requests for an identical slot and assert
 exactly one `201`, 49 `409` responses, and one confirmed booking. A second
-50-request test uses partially overlapping slots and asserts that no two
-confirmed intervals overlap.
+50-request test uses partially overlapping slots and checks that every request
+returns either `201` or `409`, then checks that no confirmed intervals overlap.
+The identical-slot test passes. **The partial-overlap test currently fails** at
+the response-status assertion: at least one response is neither `201` nor
+`409`. The test does not report the unexpected status distribution, so the
+cause has not been established. Since the assertion fails before checking the
+confirmed intervals, this run does not establish that the partial-overlap case
+maintains the no-overlap invariant. Investigate this before claiming the
+concurrency suite passes or deploying.
 
 ## API reference
 
@@ -222,7 +229,7 @@ available without connecting to Atlas.
 
 ### Coverage output
 
-Measured with `npm run test:coverage`:
+Latest measurement from `npm run test:coverage`:
 
 ```text
 -------------------------|---------|----------|---------|---------|
@@ -237,12 +244,14 @@ All files                |   94.73 |    83.87 |     100 |   94.32 |
  waitlist.service.ts     |      95 |    78.57 |     100 |   94.73 |
 -------------------------|---------|----------|---------|---------|
 
-Test Suites: 4 passed, 4 total
-Tests:       36 passed, 36 total
+Test Suites: 1 failed, 3 passed, 4 total
+Tests:       1 failed, 35 passed, 36 total
 ```
 
-Coverage is collected for `src/services`; aggregate service coverage exceeds
-the 80% target for statements, branches, functions, and lines.
+Coverage is collected for `src/services`. The aggregate coverage exceeds the
+80% target for statements, branches, functions, and lines, but this run is not
+a green test run because the partial-overlap concurrency test fails. Treat
+these figures as measured coverage, not as evidence that all tests pass.
 
 All booking timestamps are stored and sent as UTC instants. Availability dates
 and operating-hour boundaries are UTC; the frontend formats displayed times
@@ -261,18 +270,17 @@ for the user's local timezone.
 
 ## AI Development with Code0
 
-The project history available for this implementation does not document Code0
-contributions. Do not present the placeholders below as completed Code0 work;
-replace them with five accurate entries from the actual Code0 activity record
-before submitting.
+The following entries summarize read-only Code0 reviews and test runs. The
+partial-overlap failure is reproduced locally; the unexpected HTTP status
+distribution remains unknown.
 
-| #   | Task                                    | How Code0 helped                                        | What I verified independently                 | Outcome                          |
-| --- | --------------------------------------- | ------------------------------------------------------- | --------------------------------------------- | -------------------------------- |
-| 1   | Repository scaffold and health endpoint | <!-- Record actual Code0 contribution or "Not used" --> | <!-- Record the checks actually performed --> | <!-- Record verified outcome --> |
-| 2   | Backend foundation and authentication   | <!-- Record actual Code0 contribution or "Not used" --> | <!-- Record the checks actually performed --> | <!-- Record verified outcome --> |
-| 3   | Resource booking and concurrency        | <!-- Record actual Code0 contribution or "Not used" --> | <!-- Record the checks actually performed --> | <!-- Record verified outcome --> |
-| 4   | Automated tests and coverage            | <!-- Record actual Code0 contribution or "Not used" --> | <!-- Record the checks actually performed --> | <!-- Record verified outcome --> |
-| 5   | Frontend and production hardening       | <!-- Record actual Code0 contribution or "Not used" --> | <!-- Record the checks actually performed --> | <!-- Record verified outcome --> |
+| #   | Task                                   | How Code0 helped                                                                                                          | What I verified independently                                                                                                                                          | Outcome                                                                                                                                                                         |
+| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Architecture and registration security | Traced the registration route through validation, controller, service, and user model; cross-checked the security review. | The auth integration test submits `role: "admin"` and receives a member account. Zod strips the unknown `role` key; the service also hard-codes `member`.              | No public registration path to create an admin was found. Unknown fields are stripped, not rejected.                                                                            |
+| 2   | Booking and waitlist rules             | Compared booking validation, overlap queries, cancellation, and waitlist promotion against the documented rules.          | Confirmed interval semantics and boundary coverage in the booking-engine tests.                                                                                        | Touching bookings are allowed; cancellation promotes one earliest eligible future entry per cancellation.                                                                       |
+| 3   | Concurrency and test suite             | Inspected the replica-set test setup and ran the identical-slot and partial-overlap concurrency tests.                    | `npm --prefix server test` currently reports 35 passing and 1 failing test; the isolated partial-overlap test reproduces the failure at its response-status assertion. | The identical-slot test passes. The partial-overlap test returns at least one unexpected status; the status distribution and invariant check remain unresolved.                 |
+| 4   | Frontend availability flow             | Traced hooks to API modules and followed availability, selection, booking, and conflict-to-waitlist handling.             | Confirmed requests use UTC ISO timestamps in the inspected code. No visual browser check was performed.                                                                | The review found that local-date selection can differ from the backend's UTC-day interpretation near midnight. Capture and check the UI separately.                             |
+| 5   | Production hardening and deployment    | Reviewed middleware, shutdown, environment handling, deployment steps, and known dependency advisories.                   | Reproduced the test-suite failure; deployment dashboard settings, Atlas egress, and current audit output still need checking in their respective environments.         | Documented production risks include dependency advisories, exact-origin CORS configuration, manual first-admin provisioning, and graceful-shutdown/initial-connection behavior. |
 
 ## Deployment
 
@@ -349,7 +357,41 @@ account for this step.
 
 - Availability and operating-hour calculations use a single UTC day boundary,
   not a configurable campus timezone.
+- The frontend date picker uses the user's local date while the API interprets
+  the requested date as a UTC day; near midnight, the displayed date and
+  availability window can differ.
 - Recurring bookings are not supported.
 - Email notifications are not sent.
 - Access tokens are stored in browser `localStorage`, which has an XSS tradeoff.
 - Refresh tokens and refresh-token rotation are not implemented.
+- Duplicate registration returns `EMAIL_TAKEN`, which reveals whether an email
+  is already registered; the auth rate limit mitigates but does not eliminate
+  account enumeration.
+- Role claims are trusted from the signed access token until it expires (one
+  hour by default); changing a user's database role does not revoke an already
+  issued token.
+- JWT verification does not explicitly pin an accepted algorithm; explicitly
+  restricting it to the signing algorithm is a worthwhile hardening step.
+- Resource window validation runs before the inactive-resource check, so a
+  request that is both out of hours and for an inactive resource can report
+  `OUTSIDE_HOURS` rather than `RESOURCE_INACTIVE`.
+
+### Production verification still required
+
+- Fix and rerun the partially-overlapping 50-request test. The current test
+  fails before its pairwise overlap assertion, and does not print the response
+  status distribution.
+- Rerun `npm audit --omit=dev --prefix server` before deployment. The last
+  recorded audit reported 8 production advisories (2 moderate, 3 high, 3
+  critical); the suggested major-version upgrades have not been applied.
+- Confirm Atlas IP allowlisting is compatible with the selected Render
+  outbound-egress option; avoid opening Atlas to `0.0.0.0/0` for production.
+- Keep Render's `CLIENT_ORIGIN` aligned with the deployed Vercel origin and
+  update it when the production domain changes; preview deployments on other
+  origins will not be allowed by the single-origin CORS configuration.
+- Provision the first production admin through a restricted, audited database
+  operation; public registration creates members only and the seed script
+  refuses production.
+- Exercise graceful shutdown under the hosting platform's termination
+  behavior. The current shutdown flow has no timeout, and the server starts
+  listening even if its initial database connection fails.
