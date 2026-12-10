@@ -54,7 +54,7 @@ export const ResourcesPage = () => {
           <label className="flex-1">
             <span className="sr-only">Search resources</span>
             <input
-              className="w-full rounded-xl border border-white/15 bg-white/10 px-4 py-3 text-sm text-white outline-none placeholder:text-slate-400 focus:border-sky-300 focus:ring-4 focus:ring-sky-300/10"
+              className="h-12 w-full rounded-xl border border-white/15 bg-white/10 px-4 text-sm text-white outline-none placeholder:text-slate-400 focus:border-sky-300 focus:ring-4 focus:ring-sky-300/10"
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search rooms, labs, equipment…"
               value={search}
@@ -63,7 +63,7 @@ export const ResourcesPage = () => {
           <label>
             <span className="sr-only">Filter by type</span>
             <select
-              className="w-full rounded-xl border border-white/15 bg-slate-900 px-4 py-3 text-sm text-white outline-none focus:border-sky-300 sm:min-w-40"
+              className="h-12 w-full rounded-xl border border-white/15 bg-slate-900 px-4 text-sm text-white outline-none focus:border-sky-300 sm:min-w-40"
               onChange={(event) =>
                 setType(event.target.value as (typeof types)[number])
               }
