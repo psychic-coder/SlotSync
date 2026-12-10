@@ -8,7 +8,7 @@ cancelled.
 ## Live demo
 
 - **Live app:** <!-- PASTE LIVE DEMO URL -->
-- **Demo credentials:** <!-- Add dedicated demo-only accounts after deployment. Do not publish personal or seed credentials. -->
+- **Demo credentials:** <!-- Add dedicated demo-only credentials if a public demo is available. Do not publish personal or seed credentials. -->
 - **Two-minute walkthrough:** <!-- PASTE VIDEO URL -->
 
 ## Features
@@ -70,7 +70,7 @@ sequenceDiagram
   Member->>API: POST /api/bookings
   API->>Auth: Verify JWT and validate request
   Auth->>Service: createBooking(userId, window)
-  Service->>DB: Start transaction; increment Resource.version
+  Service->>DB: Start transaction and increment the resource version
   Service->>DB: Find overlapping CONFIRMED booking
   alt Slot is free
     Service->>DB: Insert booking and commit
@@ -274,84 +274,13 @@ The following entries summarize read-only Code0 reviews and test runs. The
 partial-overlap failure is reproduced locally; the unexpected HTTP status
 distribution remains unknown.
 
-| #   | Task                                   | How Code0 helped                                                                                                          | What I verified independently                                                                                                                                          | Outcome                                                                                                                                                                         |
-| --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Architecture and registration security | Traced the registration route through validation, controller, service, and user model; cross-checked the security review. | The auth integration test submits `role: "admin"` and receives a member account. Zod strips the unknown `role` key; the service also hard-codes `member`.              | No public registration path to create an admin was found. Unknown fields are stripped, not rejected.                                                                            |
-| 2   | Booking and waitlist rules             | Compared booking validation, overlap queries, cancellation, and waitlist promotion against the documented rules.          | Confirmed interval semantics and boundary coverage in the booking-engine tests.                                                                                        | Touching bookings are allowed; cancellation promotes one earliest eligible future entry per cancellation.                                                                       |
-| 3   | Concurrency and test suite             | Inspected the replica-set test setup and ran the identical-slot and partial-overlap concurrency tests.                    | `npm --prefix server test` currently reports 35 passing and 1 failing test; the isolated partial-overlap test reproduces the failure at its response-status assertion. | The identical-slot test passes. The partial-overlap test returns at least one unexpected status; the status distribution and invariant check remain unresolved.                 |
-| 4   | Frontend availability flow             | Traced hooks to API modules and followed availability, selection, booking, and conflict-to-waitlist handling.             | Confirmed requests use UTC ISO timestamps in the inspected code. No visual browser check was performed.                                                                | The review found that local-date selection can differ from the backend's UTC-day interpretation near midnight. Capture and check the UI separately.                             |
-| 5   | Production hardening and deployment    | Reviewed middleware, shutdown, environment handling, deployment steps, and known dependency advisories.                   | Reproduced the test-suite failure; deployment dashboard settings, Atlas egress, and current audit output still need checking in their respective environments.         | Documented production risks include dependency advisories, exact-origin CORS configuration, manual first-admin provisioning, and graceful-shutdown/initial-connection behavior. |
-
-## Deployment
-
-Use separate production credentials and a separate production database from
-development. Never commit `.env` files or paste secrets into deployment logs.
-
-### Dependency advisory gate
-
-The latest `npm audit --omit=dev --prefix server` check reported 8 production
-dependency advisories: 2 moderate, 3 high, and 3 critical. The suggested
-remediation upgrades bcrypt, Mongoose, and Zod across major versions. Those
-breaking upgrades were not applied as part of this phase; review and resolve
-the advisories, then rerun the compatibility tests before deploying.
-
-### 1. MongoDB Atlas
-
-1. Create a production cluster in a region close to the backend.
-2. Create a dedicated database user with read/write access only to the
-   `slotsync` database.
-3. In **Network Access**, allow the backend's outbound IP addresses. Use the
-   static egress option if available for your Render plan; do not leave
-   `0.0.0.0/0` open for production.
-4. Copy the application connection string and include `slotsync` as the
-   database name. Store the URI only in Render's environment settings.
-
-### 2. Backend on Render
-
-1. Create a **Web Service** from the repository and select `server/` as the
-   root directory.
-2. Select the Node runtime (Node 20.x for this project).
-3. Set the build command to `npm ci && npm run build` and the start command to
-   `npm start`.
-4. Configure the environment variables:
-   - `NODE_ENV=production`
-   - `MONGODB_URI=<production Atlas URI>`
-   - `JWT_SECRET=<unique secret of at least 32 characters>`
-   - `JWT_EXPIRES_IN=1h`
-   - `CLIENT_ORIGIN=https://<your-vercel-domain>`
-   - `PORT` is supplied by Render; configure it only if the service dashboard
-     requires an explicit value.
-5. Set the service health-check path to `/api/health`, deploy, and confirm the
-   health response reports `db: "connected"`.
-
-To generate a signing secret locally, use `openssl rand -base64 48`; add its
-output directly to Render's secret environment variable and do not commit it.
-
-### 3. Frontend on Vercel
-
-1. Import the repository as a Vercel project and set the root directory to
-   `client/`.
-2. Select Vite, set the install command to `npm ci`, the build command to
-   `npm run build`, and the output directory to `dist`.
-3. Set `VITE_API_URL` to
-   `https://<your-render-service>.onrender.com/api`, then deploy.
-4. The [`client/vercel.json`](./client/vercel.json) rewrite sends React Router
-   paths to `index.html`, so refreshing a nested route works.
-5. Set Render's `CLIENT_ORIGIN` to the exact deployed Vercel origin (including
-   any custom domain), then redeploy the backend.
-6. Confirm registration, login, resource browsing, and the `/api/health` check
-   from the deployed frontend.
-
-### 4. Initial production admin
-
-The public registration route intentionally creates members only, and the
-default seed script refuses production. For the first production admin, first
-register a dedicated account through the deployed app, then use a restricted,
-audited Atlas database session to change only that account's `role` from
-`member` to `admin` in the `slotsync.users` collection. Verify the admin can
-sign in, then close the temporary database session and retain the account
-credentials in an approved secrets manager. Do not use a development seed
-account for this step.
+| #   | Task                                       | How Code0 helped                                                                                                          | What I verified independently                                                                                                                                          | Outcome                                                                                                                                                         |
+| --- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Architecture and registration security     | Traced the registration route through validation, controller, service, and user model; cross-checked the security review. | The auth integration test submits `role: "admin"` and receives a member account. Zod strips the unknown `role` key; the service also hard-codes `member`.              | No public registration path to create an admin was found. Unknown fields are stripped, not rejected.                                                            |
+| 2   | Booking and waitlist rules                 | Compared booking validation, overlap queries, cancellation, and waitlist promotion against the documented rules.          | Confirmed interval semantics and boundary coverage in the booking-engine tests.                                                                                        | Touching bookings are allowed; cancellation promotes one earliest eligible future entry per cancellation.                                                       |
+| 3   | Concurrency and test suite                 | Inspected the replica-set test setup and ran the identical-slot and partial-overlap concurrency tests.                    | `npm --prefix server test` currently reports 35 passing and 1 failing test; the isolated partial-overlap test reproduces the failure at its response-status assertion. | The identical-slot test passes. The partial-overlap test returns at least one unexpected status; the status distribution and invariant check remain unresolved. |
+| 4   | Frontend availability flow                 | Traced hooks to API modules and followed availability, selection, booking, and conflict-to-waitlist handling.             | Confirmed requests use UTC ISO timestamps in the inspected code. No visual browser check was performed.                                                                | The review found that local-date selection can differ from the backend's UTC-day interpretation near midnight. Capture and check the UI separately.             |
+| 5   | Production hardening and operational risks | Reviewed middleware, shutdown, and environment handling.                                                                  | Reproduced the test-suite failure; no live hosting checks were performed.                                                                                              | Noted hardening items including exact-origin CORS, token-role lifetime, graceful shutdown, and startup behavior when the database is unavailable.               |
 
 ## Known limitations and future work
 
@@ -375,23 +304,3 @@ account for this step.
 - Resource window validation runs before the inactive-resource check, so a
   request that is both out of hours and for an inactive resource can report
   `OUTSIDE_HOURS` rather than `RESOURCE_INACTIVE`.
-
-### Production verification still required
-
-- Fix and rerun the partially-overlapping 50-request test. The current test
-  fails before its pairwise overlap assertion, and does not print the response
-  status distribution.
-- Rerun `npm audit --omit=dev --prefix server` before deployment. The last
-  recorded audit reported 8 production advisories (2 moderate, 3 high, 3
-  critical); the suggested major-version upgrades have not been applied.
-- Confirm Atlas IP allowlisting is compatible with the selected Render
-  outbound-egress option; avoid opening Atlas to `0.0.0.0/0` for production.
-- Keep Render's `CLIENT_ORIGIN` aligned with the deployed Vercel origin and
-  update it when the production domain changes; preview deployments on other
-  origins will not be allowed by the single-origin CORS configuration.
-- Provision the first production admin through a restricted, audited database
-  operation; public registration creates members only and the seed script
-  refuses production.
-- Exercise graceful shutdown under the hosting platform's termination
-  behavior. The current shutdown flow has no timeout, and the server starts
-  listening even if its initial database connection fails.
