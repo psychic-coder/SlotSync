@@ -18,7 +18,7 @@ export const AppLayout = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="flex min-h-screen flex-col bg-slate-50">
       <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-5 px-4 py-3 sm:px-6">
           <NavLink className="flex items-center gap-3" to="/resources">
@@ -91,7 +91,7 @@ export const AppLayout = () => {
           )}
         </nav>
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 sm:py-10">
         <Outlet />
       </main>
       <footer className="border-t border-slate-200 bg-white">

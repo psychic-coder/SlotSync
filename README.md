@@ -7,9 +7,14 @@ cancelled.
 
 ## Live demo
 
-- **Live app:** <!-- PASTE LIVE DEMO URL -->
-- **Demo credentials:** <!-- Add dedicated demo-only credentials if a public demo is available. Do not publish personal or seed credentials. -->
+- **Live app:** https://slotsync-neon.vercel.app/
+- **Demo credentials:**
+  - **Primary Member:** `rohitganguly450@gmail.com` / `Sm-TsB38m__MExRgILgIH6C3zPI5i5xN07`
+  - **Admin:** `admin@slotsync.local` / `AdminSlotSync123!`
+  - **Member 1:** `member1@slotsync.local` / `MemberOne123!`
+  - **Member 2:** `member2@slotsync.local` / `MemberTwo123!`
 - **Two-minute walkthrough:** <!-- PASTE VIDEO URL -->
+
 
 ## Features
 
