@@ -1,18 +1,19 @@
-import 'dotenv/config';
+import { env } from './config/env';
+import { connectDatabase } from './config/db';
 import { app } from './app';
-import { connectDatabase } from './config/database';
-
-const port = Number(process.env.PORT ?? 4000);
+import { logger } from './utils/logger';
 
 const startServer = async (): Promise<void> => {
   try {
-    await connectDatabase();
+    await connectDatabase(env.MONGODB_URI);
   } catch (error) {
-    console.error('MongoDB connection failed:', error);
+    logger.error('Initial MongoDB connection failed', {
+      message: error instanceof Error ? error.message : String(error),
+    });
   }
 
-  app.listen(port, () => {
-    console.log(`SlotSync API listening on port ${port}`);
+  app.listen(env.PORT, () => {
+    logger.info('SlotSync API listening', { port: env.PORT });
   });
 };
 

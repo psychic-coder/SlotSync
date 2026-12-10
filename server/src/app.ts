@@ -1,5 +1,7 @@
 import cors from 'cors';
 import express from 'express';
+import { errorHandler } from './middleware/errorHandler';
+import { notFound } from './middleware/notFound';
 import { healthRouter } from './routes/health.routes';
 
 export const app = express();
@@ -11,3 +13,5 @@ app.use(
 );
 app.use(express.json());
 app.use('/api/health', healthRouter);
+app.use(notFound);
+app.use(errorHandler);
