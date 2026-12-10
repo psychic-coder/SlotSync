@@ -27,6 +27,10 @@ waitlistEntrySchema.index(
   { name: 'resource_waitlist_fifo' },
 );
 waitlistEntrySchema.index(
+  { userId: 1, createdAt: 1 },
+  { name: 'user_waitlist_fifo' },
+);
+waitlistEntrySchema.index(
   { resourceId: 1, userId: 1, start: 1, end: 1 },
   { unique: true, name: 'unique_resource_user_interval' },
 );
