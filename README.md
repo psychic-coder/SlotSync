@@ -21,3 +21,7 @@ npm run dev
 ```
 
 The API health endpoint is `http://localhost:4000/api/health`.
+
+To insert the development admin, member, and resource records, run
+`npm run seed` from the repository root. The script prints the demo credentials
+and refuses to run when `NODE_ENV=production`.

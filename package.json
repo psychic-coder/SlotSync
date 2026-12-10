@@ -6,7 +6,8 @@
     "dev": "concurrently -k -n server,client \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "test": "npm --prefix server test",
     "lint": "npm --prefix server run lint && npm --prefix client run lint",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "seed": "npm --prefix server run seed"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",
