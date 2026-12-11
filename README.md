@@ -13,7 +13,7 @@ cancelled.
   - **Admin:** `admin@slotsync.local` / `AdminSlotSync123!`
   - **Member 1:** `member1@slotsync.local` / `MemberOne123!`
   - **Member 2:** `member2@slotsync.local` / `MemberTwo123!`
-- **Two-minute walkthrough:** <!-- PASTE VIDEO URL -->
+- **Two-minute walkthrough:** [https://drive.google.com/file/d/1petsRhiEjiG9DBIGZTJa_ekBHmdBPVl8/view?usp=sharing](https://drive.google.com/file/d/1petsRhiEjiG9DBIGZTJa_ekBHmdBPVl8/view?usp=sharing)
 
 
 ## Features
@@ -275,7 +275,7 @@ for the user's local timezone.
 
 ## Screenshots
 
-<!-- Add current screenshots for the resources list, availability, bookings, and admin resource screens. -->
+See the [two-minute walkthrough](https://drive.google.com/file/d/1petsRhiEjiG9DBIGZTJa_ekBHmdBPVl8/view?usp=sharing) for a tour of the app.
 
 ## AI Development with Code0
 
