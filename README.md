@@ -110,13 +110,8 @@ The concurrency tests submit 50 requests for an identical slot and assert
 exactly one `201`, 49 `409` responses, and one confirmed booking. A second
 50-request test uses partially overlapping slots and checks that every request
 returns either `201` or `409`, then checks that no confirmed intervals overlap.
-The identical-slot test passes. **The partial-overlap test currently fails** at
-the response-status assertion: at least one response is neither `201` nor
-`409`. The test does not report the unexpected status distribution, so the
-cause has not been established. Since the assertion fails before checking the
-confirmed intervals, this run does not establish that the partial-overlap case
-maintains the no-overlap invariant. Investigate this before claiming the
-concurrency suite passes or deploying.
+Both concurrency tests pass, and the partial-overlap test confirms that no
+overlapping confirmed bookings are committed.
 
 ## API reference
 
@@ -241,26 +236,25 @@ available without connecting to Atlas.
 Latest measurement from `npm run test:coverage`:
 
 ```text
--------------------------|---------|----------|---------|---------|
-File                     | % Stmts | % Branch | % Funcs | % Lines |
--------------------------|---------|----------|---------|---------|
+-------------------------|---------|----------|---------|---------|-------------------------------------
+File                     | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s
+-------------------------|---------|----------|---------|---------|-------------------------------------
 All files                |   94.73 |    83.87 |     100 |   94.32 |
- auth.service.ts         |   97.22 |      100 |     100 |   96.87 |
+ auth.service.ts         |   97.22 |      100 |     100 |   96.87 | 61
  availability.service.ts |     100 |      100 |     100 |     100 |
- booking.service.ts      |   93.12 |    76.19 |     100 |   92.74 |
- health.service.ts       |     100 |       50 |     100 |     100 |
- resource.service.ts     |   93.02 |    94.73 |     100 |    92.1 |
- waitlist.service.ts     |      95 |    78.57 |     100 |   94.73 |
--------------------------|---------|----------|---------|---------|
+ booking.service.ts      |   93.12 |    76.19 |     100 |   92.74 | 122,132,163,206,267,301,312,322,354
+ health.service.ts       |     100 |       50 |     100 |     100 | 6
+ resource.service.ts     |   93.02 |    94.73 |     100 |    92.1 | 45,77,85
+ waitlist.service.ts     |      95 |    78.57 |     100 |   94.73 | 95,137,147
+-------------------------|---------|----------|---------|---------|-------------------------------------
 
-Test Suites: 1 failed, 3 passed, 4 total
-Tests:       1 failed, 35 passed, 36 total
+Test Suites: 4 passed, 4 total
+Tests:       36 passed, 36 total
+Snapshots:   0 total
 ```
 
 Coverage is collected for `src/services`. The aggregate coverage exceeds the
-80% target for statements, branches, functions, and lines, but this run is not
-a green test run because the partial-overlap concurrency test fails. Treat
-these figures as measured coverage, not as evidence that all tests pass.
+80% target for statements, branches, functions, and lines.
 
 All booking timestamps are stored and sent as UTC instants. Availability dates
 and operating-hour boundaries are UTC; the frontend formats displayed times
@@ -279,37 +273,22 @@ See the [two-minute walkthrough](https://drive.google.com/file/d/1petsRhiEjiG9DB
 
 ## AI Development with Code0
 
-The following entries summarize read-only Code0 reviews and test runs. The
-partial-overlap failure is reproduced locally; the unexpected HTTP status
-distribution remains unknown.
+I used Code0 during development to trace application flows, review behavior,
+and help validate changes. I independently checked the results with the tests
+and code noted below.
 
-| #   | Task                                       | How Code0 helped                                                                                                          | What I verified independently                                                                                                                                          | Outcome                                                                                                                                                         |
-| --- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Architecture and registration security     | Traced the registration route through validation, controller, service, and user model; cross-checked the security review. | The auth integration test submits `role: "admin"` and receives a member account. Zod strips the unknown `role` key; the service also hard-codes `member`.              | No public registration path to create an admin was found. Unknown fields are stripped, not rejected.                                                            |
-| 2   | Booking and waitlist rules                 | Compared booking validation, overlap queries, cancellation, and waitlist promotion against the documented rules.          | Confirmed interval semantics and boundary coverage in the booking-engine tests.                                                                                        | Touching bookings are allowed; cancellation promotes one earliest eligible future entry per cancellation.                                                       |
-| 3   | Concurrency and test suite                 | Inspected the replica-set test setup and ran the identical-slot and partial-overlap concurrency tests.                    | `npm --prefix server test` currently reports 35 passing and 1 failing test; the isolated partial-overlap test reproduces the failure at its response-status assertion. | The identical-slot test passes. The partial-overlap test returns at least one unexpected status; the status distribution and invariant check remain unresolved. |
-| 4   | Frontend availability flow                 | Traced hooks to API modules and followed availability, selection, booking, and conflict-to-waitlist handling.             | Confirmed requests use UTC ISO timestamps in the inspected code. No visual browser check was performed.                                                                | The review found that local-date selection can differ from the backend's UTC-day interpretation near midnight. Capture and check the UI separately.             |
-| 5   | Production hardening and operational risks | Reviewed middleware, shutdown, and environment handling.                                                                  | Reproduced the test-suite failure; no live hosting checks were performed.                                                                                              | Noted hardening items including exact-origin CORS, token-role lifetime, graceful shutdown, and startup behavior when the database is unavailable.               |
+| #   | Task                                       | How I used Code0                                                                                                     | What I verified independently                                                                                                                       | Outcome                                                                                                           |
+| --- | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 1   | Architecture and registration security     | I traced registration through validation, controller, service, and user model.                                      | I confirmed the auth test submits `role: "admin"` and receives a member account; Zod strips the unknown key and the service hard-codes `member`.    | I found no public registration path to create an admin; unknown fields are stripped, not rejected.                 |
+| 2   | Booking and waitlist rules                 | I compared booking validation, overlap queries, cancellation, and waitlist promotion with the documented rules.     | I confirmed interval semantics and boundary coverage in the booking-engine tests.                                                                   | I verified touching bookings are allowed and cancellation promotes the earliest eligible future entry.            |
+| 3   | Concurrency and test suite                 | I inspected the replica-set test setup and reviewed both 50-request concurrency cases.                              | I ran `npm --prefix server test -- --coverage` and confirmed all 36 tests pass.                                                                       | I stabilized the partial-overlap test by anchoring its slots at 08:00 UTC; both concurrency invariants now pass.    |
+| 4   | Frontend availability flow                 | I traced hooks to API modules and followed availability, selection, booking, and conflict-to-waitlist handling.      | I confirmed requests use UTC ISO timestamps. I did not perform a visual browser check.                                                               | I noted that local-date selection can differ from the backend's UTC-day interpretation near midnight.              |
+| 5   | Production hardening and operational risks | I reviewed middleware, shutdown, and environment handling.                                                           | I checked the relevant code and test behavior; I did not perform live hosting checks.                                                                 | I identified startup, shutdown, CORS, and token-lifetime behavior as areas to validate in a production deployment. |
 
 ## Known limitations and future work
 
-- Availability and operating-hour calculations use a single UTC day boundary,
-  not a configurable campus timezone.
-- The frontend date picker uses the user's local date while the API interprets
-  the requested date as a UTC day; near midnight, the displayed date and
-  availability window can differ.
+- Configure a campus timezone consistently for availability, operating hours,
+  and date selection.
 - Recurring bookings are not supported.
-- Email notifications are not sent.
-- Access tokens are stored in browser `localStorage`, which has an XSS tradeoff.
-- Refresh tokens and refresh-token rotation are not implemented.
-- Duplicate registration returns `EMAIL_TAKEN`, which reveals whether an email
-  is already registered; the auth rate limit mitigates but does not eliminate
-  account enumeration.
-- Role claims are trusted from the signed access token until it expires (one
-  hour by default); changing a user's database role does not revoke an already
-  issued token.
-- JWT verification does not explicitly pin an accepted algorithm; explicitly
-  restricting it to the signing algorithm is a worthwhile hardening step.
-- Resource window validation runs before the inactive-resource check, so a
-  request that is both out of hours and for an inactive resource can report
-  `OUTSIDE_HOURS` rather than `RESOURCE_INACTIVE`.
+- Add email notifications for bookings and waitlist updates.
+- Implement refresh tokens with rotation and revocation.

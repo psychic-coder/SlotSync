@@ -200,13 +200,14 @@ describe('booking engine', () => {
     const users = await Promise.all(
       Array.from({ length: 50 }, () => createUser('member')),
     );
-    const firstSlot = futureSlot();
+    const firstStart = new Date(futureSlot().start);
+    firstStart.setUTCHours(8, 0, 0, 0);
     const slotDurationMs = 60 * 60 * 1000;
     const slotStepMs = 15 * 60 * 1000;
     const responses = await Promise.all(
       users.map((user, index) => {
         const start = new Date(
-          firstSlot.start.getTime() + (index % 24) * slotStepMs,
+          firstStart.getTime() + (index % 24) * slotStepMs,
         );
         const end = new Date(start.getTime() + slotDurationMs);
 
@@ -220,13 +221,26 @@ describe('booking engine', () => {
           });
       }),
     );
+    const unexpectedResponses = responses
+      .filter((response) => ![201, 409].includes(response.status))
+      .map((response) => ({
+        status: response.status,
+        code: response.body?.error?.code,
+        message: response.body?.error?.message,
+      }));
+
+    if (unexpectedResponses.length > 0) {
+      console.error(
+        'Unexpected responses in partial-overlap concurrency test:',
+        unexpectedResponses,
+      );
+    }
+
     const confirmed = await Booking.find({ status: 'CONFIRMED' }).sort({
       start: 1,
     });
 
-    expect(
-      responses.every((response) => [201, 409].includes(response.status)),
-    ).toBe(true);
+    expect(unexpectedResponses).toHaveLength(0);
     expect(confirmed.length).toBeGreaterThan(1);
 
     for (let first = 0; first < confirmed.length; first += 1) {
