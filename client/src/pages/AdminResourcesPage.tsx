@@ -300,7 +300,7 @@ export const AdminResourcesPage = () => {
               <label className="block text-sm font-semibold text-slate-800">
                 Type
                 <select
-                  className={inputClass}
+                  className={`${inputClass} h-[42px]`}
                   onChange={(event) =>
                     setFormValues((current) => ({
                       ...current,
